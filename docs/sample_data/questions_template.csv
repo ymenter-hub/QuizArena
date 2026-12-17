@@ -1,0 +1,4 @@
+question,option_a,option_b,option_c,option_d,correct,difficulty
+What does HTTP stand for?,HyperText Transfer Protocol,High Transfer Text Process,Hyper Terminal Tool Protocol,Home Tool Transfer Protocol,A,easy
+Which SQL clause filters grouped rows?,HAVING,WHERE,ORDER BY,LIMIT,A,medium
+Which HTTP status code means Not Found?,200,404,500,,B,easy

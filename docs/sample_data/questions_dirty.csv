@@ -1,0 +1,18 @@
+﻿question;option_a;option_b;option_c;option_d;correct;difficulty
+What does HTTP stand for?;HyperText Transfer Protocol;High Transfer Text Process;Hyper Terminal Tool Protocol;Home Tool Transfer Protocol;A;easy
+  Which keyword defines a function in Python?  ; def ;function; fn ; lambda ;a; EASY 
+Which HTTP status means Not Found?;200;404;500;;B;easy
+;;;;;;
+;yes;no;;;A;easy
+Is Python a compiled language?;Yes;;;;A;medium
+Which one is a relational database?;PostgreSQL;postgresql;MongoDB;Redis;A;medium
+What is the default port of PostgreSQL?;3306;5432;27017;6379;;medium
+Which one is a JavaScript library?;React;Django;;;C;easy
+Which one is a Python web framework?;Flask;Express;Rails;Laravel;E;hard
+What does ACID stand for in databases?;Atomicity Consistency Isolation Durability;Atomic Cache Index Data;Async Commit Index Dump;None of these;A;extreme
+ what  does HTTP stand for? ;HyperText Transfer Protocol;Other;Another;Again;A;easy
+What is the time complexity of binary search?;O(log n);O(n);O(n log n);O(1);A;hard
+Row with too many columns;a;b;c;d;A;easy;oops
+QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ;a;b;c;d;A;easy
+Which SQL clause filters grouped rows?;HAVING;WHERE;ORDER BY;LIMIT;A;medium
+Quel verbe HTTP crée une ressource ?;GET;POST;DELETE;HEAD;b;medium
