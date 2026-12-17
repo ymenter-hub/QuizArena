@@ -1,0 +1,3 @@
+# Shell scripts must keep Unix line endings. Git for Windows would otherwise convert them to CRLF,
+# which breaks `bash render.sh` locally and `build.sh` on Render (Linux).
+*.sh text eol=lf

@@ -1,0 +1,44 @@
+# ---- Secrets: never commit these. Only .env.example (with dummy values) is tracked. ----
+.env
+.env.*
+!.env.example
+
+# ---- Python / Django (backend/) ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+db.sqlite3
+*.sqlite3
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+# collectstatic output (WhiteNoise builds it on Render) and uploaded files (Render has no persistent disk)
+staticfiles/
+media/
+
+# ---- Node / React / Vite (frontend/) ----
+node_modules/
+dist/
+.vite/
+coverage/
+*.local
+npm-debug.log*
+yarn-error.log*
+# keep package-lock.json: it is committed on purpose
+.vercel/
+
+# ---- Tools ----
+# PlantUML program (downloaded once, see docs/uml/README.md). The .puml and .svg files ARE committed.
+docs/uml/plantuml.jar
+
+# ---- Editors and OS ----
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+*.log
