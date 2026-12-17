@@ -1,0 +1,56 @@
+@startuml 07-sequence-teacher-import-file
+' Extra sequence 1 - the teacher imports a CSV or JSON file. Source of truth: docs/API_CONTRACT.md (sections 5 and 6)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor Teacher
+participant "React app" as R
+participant "DRF view\n(imports)" as V
+participant "imports/services.py" as SV
+database "PostgreSQL\n(Neon)" as DB
+
+Teacher -> R : choose a .csv or .json file
+R -> R : form checks the extension and the size (1 MiB)
+R -> V : POST /api/quizzes/{id}/import/file/\n(multipart, field "file", Bearer token)
+activate V
+alt no valid token
+  V --> R : 401 not_authenticated
+  note right of R : The API client refreshes the access token\nonce and retries (not drawn again)
+else the user is not a TEACHER
+  V --> R : 403 permission_denied
+else token valid and role TEACHER
+  V -> DB : load the quiz
+  alt quiz not found, or owned by another teacher
+    V --> R : 404 not_found
+  else quiz is not DRAFT
+    V --> R : 409 quiz_locked
+  else own quiz, still DRAFT
+    V -> SV : import_file(quiz, file, user)
+    activate SV
+    SV -> SV : check extension, size and emptiness,\ndecode (UTF-8 or cp1252), parse in memory,\ncount the data rows
+    alt whole-file problem
+      SV --> V : ImportFileError(code)
+      V --> R : 400 unsupported_file_type, file_too_large, empty_file,\ninvalid_encoding, invalid_json, missing_columns\nor too_many_rows (nothing imported)
+    else file readable, at most 1000 data rows
+      SV -> DB : load the texts of the quiz's existing questions
+      loop for each data row
+        SV -> SV : normalize_row(raw)\nthen validate_row(row, seen_texts)
+      end
+      group transaction.atomic()
+        SV -> DB : INSERT the accepted questions and their choices\n(same service as manual creation)
+        SV -> DB : INSERT ImportReport and one ImportRowError per rejected row
+      end
+      SV --> V : report
+      V --> R : 201 report: total_rows, imported, rejected, rejected_rows\n(also when some or all rows were rejected)
+    end
+    deactivate SV
+  end
+end
+deactivate V
+R --> Teacher : show the counts and the table of rejected rows
+
+note over R, SV : The file is parsed in memory.\nNothing is written to Render's disk.
+@enduml

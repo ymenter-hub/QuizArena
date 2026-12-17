@@ -1,0 +1,97 @@
+@startuml 05-activity-import
+' UML 5 - Activity: CSV/JSON import, row by row. Source of truth: docs/API_CONTRACT.md (section on imports)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam activity {
+  BackgroundColor #F4F8FF
+  BorderColor #3B5B92
+}
+skinparam ArrowColor #333333
+
+start
+:Teacher uploads a file\nPOST /api/quizzes/{id}/import/file/;
+
+if (Teacher, own quiz, still DRAFT?) then (no)
+  :403 permission_denied (not a teacher)
+  404 not_found (not yours)
+  409 quiz_locked (not DRAFT);
+  stop
+else (yes)
+endif
+
+partition "Whole-file checks: any failure ends with 400 and nothing is imported" {
+  if (Extension .csv or .json?) then (no)
+    :400 unsupported_file_type;
+    stop
+  endif
+  if (At most 1 MiB?) then (no)
+    :400 file_too_large;
+    stop
+  endif
+  if (Not empty?) then (no)
+    :400 empty_file;
+    stop
+  endif
+  if (UTF-8 (BOM ok) or cp1252?) then (no)
+    :400 invalid_encoding;
+    stop
+  endif
+  if (CSV or JSON?) then (CSV)
+    if (All 7 columns present?\n(delimiter , or ; detected)) then (no)
+      :400 missing_columns;
+      stop
+    endif
+  else (JSON)
+    if (Valid JSON array?) then (no)
+      :400 invalid_json;
+      stop
+    endif
+  endif
+  if (At most 1000 data rows?) then (no)
+    :400 too_many_rows;
+    stop
+  endif
+}
+
+partition "For each data row" {
+  repeat
+    :Next row\n(blank lines skipped, not counted);
+    :Silent cleaning: trim, collapse spaces,\ncase-insensitive difficulty and correct;
+    if (1. Malformed\nrow?) then (yes)
+      :Reject\nmalformed_row;
+    elseif (2. Question\nempty?) then (yes)
+      :Reject\nmissing_question;
+    elseif (3. Over 500\nchars?) then (yes)
+      :Reject\nquestion_too_long;
+    elseif (4. Fewer than\n2 options?) then (yes)
+      :Reject\ntoo_few_options;
+    elseif (5. Two options\nequal?) then (yes)
+      :Reject\nduplicate_options;
+    elseif (6. correct\nmissing?) then (yes)
+      :Reject\nmissing_correct;
+    elseif (7. correct not\nA to D or empty\noption?) then (yes)
+      :Reject\ninvalid_correct;
+    elseif (8. Bad\ndifficulty?) then (yes)
+      :Reject\ninvalid_difficulty;
+    elseif (9. Duplicate\nquestion?) then (yes)
+      :Reject\nduplicate_question;
+    else (none of\nthe 9 rules)
+      :Accept:\nkeep the\ncleaned row;
+    endif
+  repeat while (More rows?) is (yes) not (no)
+}
+note right
+  A rejection records the row number,
+  the code, a message and the raw content
+end note
+
+partition "One transaction.atomic()" {
+  :Create the accepted questions through
+  the same service as manual creation;
+  :Create ImportReport and ImportRowError rows;
+}
+
+:201 report: total_rows, imported, rejected, rejected_rows
+(also when some or all rows were rejected);
+stop
+@enduml

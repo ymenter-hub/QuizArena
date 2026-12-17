@@ -1,0 +1,82 @@
+@startuml 08-sequence-teacher-import-opentdb
+' Extra sequence 2 - the teacher imports questions from Open Trivia DB. Source of truth: docs/API_CONTRACT.md (sections 5 and 6)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor Teacher
+participant "React app" as R
+participant "DRF view\n(imports)" as V
+participant "imports/services.py" as SV
+participant "Open Trivia DB\n(external API)" as OT
+database "PostgreSQL\n(Neon)" as DB
+
+== Category list (optional) ==
+opt the teacher opens the category list
+  R -> V : GET /api/opentdb/categories/
+  V -> SV : get_categories()
+  alt the answer is cached (less than 24 h old)
+    SV --> V : the cached categories
+    V --> R : 200 [{id, name}]
+  else the cache is empty or too old
+    SV -> OT : request the category list (timeout 5 s)
+    alt Open Trivia DB answers
+      OT --> SV : categories
+      SV --> V : categories, cached for 24 h
+      V --> R : 200 [{id, name}]
+    else timeout, error or rate limit
+      SV --> V : ExternalApiUnavailable
+      V --> R : 503 external_api_unavailable
+    end
+  end
+end
+
+== Import ==
+Teacher -> R : amount (1 to 50), optional difficulty and category
+R -> V : POST /api/quizzes/{id}/import/opentdb/\n{amount, difficulty?, category?} (Bearer token)
+activate V
+alt no valid token
+  V --> R : 401 not_authenticated
+else the user is not a TEACHER
+  V --> R : 403 permission_denied
+else token valid and role TEACHER
+  V -> DB : load the quiz
+  alt quiz not found, or owned by another teacher
+    V --> R : 404 not_found
+  else quiz is not DRAFT
+    V --> R : 409 quiz_locked
+  else invalid body (amount outside 1 to 50, unknown difficulty)
+    V --> R : 400 validation_error
+  else valid request
+    V -> SV : import_opentdb(quiz, user, amount, difficulty, category)
+    activate SV
+    SV -> OT : GET type=multiple, amount, difficulty?, category?\n(timeout 5 s, OPENTDB_TIMEOUT_SECONDS)
+    alt timeout, error or rate limit
+      SV --> V : ExternalApiUnavailable
+      V --> R : 503 external_api_unavailable (nothing imported)
+    else no question matches the filters
+      OT --> SV : no results
+      SV --> V : NoResults
+      V --> R : 400 no_results
+    else questions returned
+      OT --> SV : questions
+      SV -> SV : html.unescape the texts, build 4 shuffled choices\n(correct_answer + 3 incorrect_answers),\neasy|medium|hard to EASY|MEDIUM|HARD
+      SV -> DB : load the texts of the quiz's existing questions
+      SV -> SV : apply the duplicate rule (same text ignoring case and spacing)
+      group transaction.atomic()
+        SV -> DB : INSERT the accepted questions (source OPENTDB) and their choices
+        SV -> DB : INSERT ImportReport (source OPENTDB) and ImportRowError rows
+      end
+      SV --> V : report
+      V --> R : 201 report
+    end
+    deactivate SV
+  end
+end
+deactivate V
+R --> Teacher : show the report
+
+note over R, OT : Open Trivia DB is called by the server only, never by the browser
+@enduml

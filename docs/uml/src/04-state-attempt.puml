@@ -1,0 +1,27 @@
+@startuml 04-state-attempt
+' UML 4a - State machine of an Attempt. Source of truth: docs/API_CONTRACT.md
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam state {
+  BackgroundColor #F4F8FF
+  BorderColor #3B5B92
+}
+
+[*] --> IN_PROGRESS : start
+IN_PROGRESS --> SUBMITTED : submit [on time]
+IN_PROGRESS --> EXPIRED : any call [late]
+SUBMITTED --> [*]
+EXPIRED --> [*]
+
+note right of IN_PROGRESS
+  start needs: quiz PUBLISHED and attempts used < max_attempts
+  start again while on time: returns the same attempt, no transition
+  on time: now <= deadline_at + margin
+  late: now > deadline_at + margin
+  deadline_at = started_at + duration_seconds, copied at start
+  margin = ATTEMPT_NETWORK_MARGIN_SECONDS (default 5)
+end note
+note right of EXPIRED
+  score 0.00, committed before the 409 is returned
+end note
+@enduml

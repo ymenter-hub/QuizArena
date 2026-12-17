@@ -1,0 +1,62 @@
+@startuml 10-sequence-leaderboard-results
+' Extra sequence 4 - leaderboard (everyone) and results (owner teacher). Source of truth: docs/API_CONTRACT.md (section 5)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Student or\nTeacher" as U
+actor Teacher as T
+participant "React app" as R
+participant "DRF view" as V
+participant "attempts/services.py" as SV
+database "PostgreSQL\n(Neon)" as DB
+
+== Leaderboard (open to both roles) ==
+U -> R : open /quizzes/:id
+R -> V : GET /api/quizzes/{id}/leaderboard/?limit=50 (Bearer token)
+activate V
+alt no valid token
+  V --> R : 401 not_authenticated
+else quiz does not exist, or is a DRAFT (hidden from everyone)
+  V --> R : 404 not_found
+else quiz is PUBLISHED or CLOSED
+  V -> SV : leaderboard(quiz, user, limit)
+  activate SV
+  SV -> DB : best SUBMITTED attempt per student\nordered by score desc, time_taken_seconds asc, submitted_at asc\n(one aggregate query, select_related student, LIMIT)
+  SV -> DB : participants, average_score, best_score
+  SV -> SV : rank = position, 1-based, no shared ranks;\nmy_rank is null for teachers and for students\nwithout a submitted attempt
+  SV --> V : leaderboard
+  deactivate SV
+  V --> R : 200 {participants, average_score, best_score, my_rank, entries[]}
+end
+deactivate V
+R --> U : show the ranking
+
+== Results (owner teacher only) ==
+T -> R : open /teacher/quizzes/:id/results
+R -> V : GET /api/quizzes/{id}/results/?limit=100 (Bearer token)
+activate V
+alt no valid token
+  V --> R : 401 not_authenticated
+else the user is not a TEACHER
+  V --> R : 403 permission_denied
+else quiz not found, or owned by another teacher
+  V --> R : 404 not_found
+else own quiz
+  V -> SV : quiz_results(quiz, limit)
+  activate SV
+  SV -> DB : bulk UPDATE status = EXPIRED, score = 0\nWHERE quiz, status = IN_PROGRESS and deadline_at < now - margin
+  SV -> DB : counts per status, average score, best score, average time
+  SV -> DB : per question: times drawn and correct answers\n(in SUBMITTED attempts only)
+  SV -> DB : most recent attempts, select_related student
+  SV --> V : results (correct_rate = correct / times drawn, null if never drawn)
+  deactivate SV
+  V --> R : 200 {summary, per_question, attempts}
+end
+deactivate V
+R --> T : show the summary, the per-question table and the attempts
+
+note over V, DB : Query rules: ORM aggregates plus select_related and prefetch_related,\nno N+1 (a test with assertNumQueries guards it)
+@enduml

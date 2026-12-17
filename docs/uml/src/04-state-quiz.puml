@@ -1,0 +1,25 @@
+@startuml 04-state-quiz
+' UML 4b - State machine of a Quiz. Source of truth: docs/API_CONTRACT.md
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam state {
+  BackgroundColor #F4F8FF
+  BorderColor #3B5B92
+}
+left to right direction
+
+[*] --> DRAFT : create
+DRAFT --> PUBLISHED : publish\n[draw configured and enough\nquestions per difficulty]
+PUBLISHED --> DRAFT : unpublish\n[no attempt exists]
+PUBLISHED --> CLOSED : close
+CLOSED --> [*]
+
+note bottom of DRAFT
+  Questions, scoring and draw can change only here.
+  Delete is refused once any attempt exists
+end note
+note bottom of CLOSED
+  Final. Attempts already in progress can still be submitted
+  until their own deadline. New attempts are refused (quiz_not_open)
+end note
+@enduml

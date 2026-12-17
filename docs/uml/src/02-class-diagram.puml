@@ -1,0 +1,170 @@
+@startuml 02-class-diagram
+' UML 2 - Class diagram (data model). Source of truth: docs/API_CONTRACT.md
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+hide circle
+hide empty members
+
+class User {
+  +id : int
+  +username : str
+  +email : str
+  +password : str
+  +role : Role
+  +is_teacher() : bool
+}
+
+class Quiz {
+  +id : int
+  +title : str
+  +description : str
+  +status : QuizStatus
+  +duration_seconds : int
+  +points_correct : Decimal
+  +points_wrong : Decimal
+  +max_attempts : int
+  +created_at : datetime
+  +max_score() : Decimal
+  +questions_per_attempt() : int
+}
+
+class QuizDrawRule {
+  +id : int
+  +difficulty : Difficulty
+  +count : int
+}
+
+class Question {
+  +id : int
+  +text : str
+  +difficulty : Difficulty
+  +source : QuestionSource
+}
+
+class Choice {
+  +id : int
+  +text : str
+  +is_correct : bool
+  +position : int
+}
+
+class Attempt {
+  +id : int
+  +status : AttemptStatus
+  +started_at : datetime
+  +deadline_at : datetime
+  +submitted_at : datetime
+  +score : Decimal
+  +is_overdue(now) : bool
+  +time_taken_seconds() : int
+}
+
+class AttemptQuestion {
+  +id : int
+  +position : int
+}
+
+class AttemptAnswer {
+  +id : int
+  +is_correct : bool
+  +points : Decimal
+}
+
+class ImportReport {
+  +id : int
+  +source : ImportSource
+  +filename : str
+  +total_rows : int
+  +imported : int
+  +rejected : int
+  +created_at : datetime
+}
+
+class ImportRowError {
+  +id : int
+  +row : int
+  +code : str
+  +message : str
+  +raw : json
+}
+
+class ScoringService <<module>> {
+  {static} +compute_score(answers, points_correct, points_wrong) : Decimal
+  {static} +is_within_deadline(deadline_at, now, margin) : bool
+  {static} +draw_questions(pool, draw_rules) : list
+  {static} +can_transition(status, event) : bool
+}
+
+class ImportService <<module>> {
+  {static} +normalize_row(raw) : dict
+  {static} +validate_row(row, seen_texts) : ImportRowError
+}
+
+package "Enumerations" <<Rectangle>> {
+  enum Role {
+    TEACHER
+    STUDENT
+  }
+  enum QuizStatus {
+    DRAFT
+    PUBLISHED
+    CLOSED
+  }
+  enum Difficulty {
+    EASY
+    MEDIUM
+    HARD
+  }
+  enum QuestionSource {
+    MANUAL
+    IMPORT
+    OPENTDB
+  }
+  enum AttemptStatus {
+    IN_PROGRESS
+    SUBMITTED
+    EXPIRED
+  }
+  enum ImportSource {
+    FILE_CSV
+    FILE_JSON
+    OPENTDB
+  }
+}
+
+User "1" --> "0..*" Quiz : owner
+Quiz "1" *-- "0..*" QuizDrawRule : draw
+Quiz "1" *-- "0..*" Question : pool
+Question "1" *-- "2..4" Choice
+User "1" --> "0..*" Attempt : student
+Quiz "1" --> "0..*" Attempt
+Attempt "1" *-- "1..*" AttemptQuestion : drawn
+AttemptQuestion "0..*" --> "1" Question
+Attempt "1" *-- "0..*" AttemptAnswer : answers
+AttemptAnswer "0..*" --> "1" Question
+AttemptAnswer "0..*" --> "0..1" Choice : selected
+Quiz "1" --> "0..*" ImportReport
+User "1" --> "0..*" ImportReport : created_by
+ImportReport "1" *-- "0..*" ImportRowError
+
+note right of Choice
+  2 to 4 per question.
+  Partial unique: exactly one
+  is_correct = true per question
+end note
+note right of Attempt
+  Partial unique (quiz, student)
+  WHERE status = IN_PROGRESS.
+  deadline_at is copied at start
+end note
+note right of AttemptAnswer
+  Created at submit.
+  choice is null for a blank answer
+end note
+note bottom of ScoringService
+  Business logic lives in services.py.
+  No database access in these functions
+end note
+@enduml
