@@ -1,0 +1,35 @@
+@startuml 06-deployment
+' UML 6 - Deployment (with components). Source of truth: docs/API_CONTRACT.md and the deployment settings (DEPLOYMENT.md)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam node {
+  BackgroundColor #F4F8FF
+  BorderColor #3B5B92
+}
+left to right direction
+
+node "Client device" <<device>> as client {
+  component "Web browser\nReact SPA" as browser
+}
+
+node "Vercel (free)" as vercel {
+  artifact "Static frontend\nReact + Vite build\nvercel.json rewrite" as spa
+}
+
+node "Render (free)\nsleeps after 15 min" as render {
+  component "Django REST Framework\ngunicorn + WhiteNoise\n/api/, /docs/, /health/" as api
+}
+
+node "Neon (free)" as neon {
+  database "PostgreSQL" as db
+}
+
+cloud "External service" as ext {
+  component "Open Trivia DB" as otdb
+}
+
+browser --> spa : HTTPS: load the app
+browser --> api : HTTPS REST/JSON + JWT\nCORS: Vercel origin only
+api --> db : TLS, sslmode=require
+api --> otdb : HTTPS, 5 s timeout
+@enduml

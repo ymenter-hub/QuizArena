@@ -1,0 +1,77 @@
+@startuml 09-sequence-teacher-publish-close
+' Extra sequence 3 - publish, unpublish and close a quiz. Source of truth: docs/API_CONTRACT.md (sections 1, 4 and 5)
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor Teacher
+participant "React app" as R
+participant "DRF view\n(quizzes)" as V
+participant "quizzes/services.py" as SV
+database "PostgreSQL\n(Neon)" as DB
+
+== Publish ==
+Teacher -> R : click "Publish"
+R -> V : POST /api/quizzes/{id}/publish/ (Bearer token)
+activate V
+ref over R, DB : Guards, in this order: valid token (401 not_authenticated),\nrole TEACHER (403 permission_denied), own quiz (404 not_found)
+V -> SV : publish_quiz(quiz)
+activate SV
+SV -> DB : count the questions per difficulty and read the draw rules
+alt status is not DRAFT
+  SV --> V : InvalidStatusTransition
+  V --> R : 409 invalid_status_transition
+else problems found
+  SV --> V : PublishBlocked(problems)
+  V --> R : 400 publish_blocked\nerrors.problems: not_enough_questions (difficulty, needed, available)\nor no_draw_configured
+else the draw is configured and every pool is large enough
+  SV -> DB : UPDATE status = PUBLISHED
+  SV --> V : quiz
+  V --> R : 200 quiz (PUBLISHED)
+end
+deactivate SV
+deactivate V
+
+== Unpublish (back to DRAFT) ==
+Teacher -> R : click "Unpublish"
+R -> V : POST /api/quizzes/{id}/unpublish/
+activate V
+ref over R, DB : Same guards (401, 403, 404)
+V -> SV : unpublish_quiz(quiz)
+activate SV
+SV -> DB : does any attempt exist for this quiz?
+alt status is not PUBLISHED
+  SV --> V : InvalidStatusTransition
+  V --> R : 409 invalid_status_transition
+else at least one attempt exists
+  SV --> V : QuizHasAttempts
+  V --> R : 409 quiz_has_attempts
+else no attempt
+  SV -> DB : UPDATE status = DRAFT
+  SV --> V : quiz
+  V --> R : 200 quiz (DRAFT)
+end
+deactivate SV
+deactivate V
+
+== Close ==
+Teacher -> R : click "Close"
+R -> V : POST /api/quizzes/{id}/close/
+activate V
+ref over R, DB : Same guards (401, 403, 404)
+V -> SV : close_quiz(quiz)
+activate SV
+alt status is not PUBLISHED
+  SV --> V : InvalidStatusTransition
+  V --> R : 409 invalid_status_transition
+else PUBLISHED
+  SV -> DB : UPDATE status = CLOSED
+  SV --> V : quiz
+  V --> R : 200 quiz (CLOSED)
+end
+deactivate SV
+deactivate V
+note over V, DB : Attempts already IN_PROGRESS are not touched.\nThey can be submitted until their own deadline_at + margin.\nOnly new attempts are refused (quiz_not_open).
+@enduml

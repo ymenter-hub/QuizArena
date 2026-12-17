@@ -1,0 +1,69 @@
+@startuml 03-sequence-attempt
+' UML 3 - Sequence: start an attempt, then submit. Source of truth: docs/API_CONTRACT.md
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam sequenceMessageAlign left
+skinparam responseMessageBelowArrow true
+autonumber
+
+actor "Student\n(React app)" as S
+participant "DRF view" as V
+participant "attempts/services.py" as SV
+database "PostgreSQL\n(Neon)" as DB
+
+== Phase 1. Start an attempt (no correct answer is ever sent) ==
+S -> V : POST /api/quizzes/{id}/attempts/ (Bearer token)
+activate V
+V -> SV : start_attempt(student, quiz, now)
+activate SV
+SV -> DB : find the student's IN_PROGRESS attempt for this quiz
+opt an IN_PROGRESS attempt exists
+  SV -> SV : expire_if_overdue(attempt, now)
+  SV -> DB : UPDATE status = EXPIRED, score = 0\n(only if now > deadline_at + margin)
+end
+alt an attempt is still IN_PROGRESS (resume)
+  SV --> V : the same attempt, no new draw
+  V --> S : 200 attempt, server_time, remaining_seconds
+else quiz is not PUBLISHED
+  SV --> V : QuizNotOpen
+  V --> S : 409 quiz_not_open
+else attempts used >= max_attempts
+  SV --> V : MaxAttemptsReached
+  V --> S : 409 max_attempts_reached
+else new attempt
+  SV -> DB : read the pool and the draw rules
+  SV -> SV : draw_questions(pool, draw_rules), random per difficulty
+  SV -> DB : INSERT attempt (started_at = now,\ndeadline_at = now + duration) and attempt_questions
+  SV --> V : the new attempt
+  V --> S : 201 attempt WITHOUT is_correct,\nserver_time, remaining_seconds
+end
+deactivate SV
+deactivate V
+
+note over S, SV : The countdown starts from remaining_seconds.\nIt is display only, the server decides.
+
+== Phase 2. Submit ==
+S -> V : POST /api/attempts/{id}/submit/ with answers
+activate V
+V -> SV : submit_attempt(attempt_id, student, answers, now)
+activate SV
+SV -> DB : BEGIN, SELECT attempt FOR UPDATE\n(own attempt, otherwise 404)
+alt status is SUBMITTED or EXPIRED
+  SV --> V : AttemptClosed
+  V --> S : 409 attempt_closed
+else now > deadline_at + margin (late)
+  SV -> DB : UPDATE status = EXPIRED, score = 0, then COMMIT
+  SV --> V : AttemptExpired
+  V --> S : 409 attempt_expired
+else invalid answers (question not drawn, duplicate,\nchoice of another question)
+  SV --> V : ValidationError
+  V --> S : 400 validation_error, nothing saved
+else on time and valid
+  SV -> SV : compute_score(answers, points_correct, points_wrong)
+  SV -> DB : INSERT attempt_answers, UPDATE status = SUBMITTED,\nsubmitted_at, score, then COMMIT
+  SV --> V : the result
+  V --> S : 200 result with corrections (is_correct now visible)
+end
+deactivate SV
+deactivate V
+@enduml

@@ -1,0 +1,59 @@
+@startuml 01-use-case
+' UML 1 - Use case diagram. Source of truth for the rules: docs/API_CONTRACT.md
+left to right direction
+skinparam shadowing false
+skinparam backgroundColor white
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #F4F8FF
+  BorderColor #3B5B92
+}
+
+actor Teacher
+actor Student
+actor "Open Trivia DB\n(external system)" as OTDB
+
+rectangle "QuizArena (MVP boundary)" {
+  usecase "Create and edit a quiz\n(DRAFT only)" as Quiz
+  usecase "Manage MCQ questions" as Quest
+  usecase "Publish, unpublish\nor close a quiz" as Life
+  usecase "View results and\nper-question statistics" as Results
+  usecase "Import questions\nfrom CSV or JSON" as ImpFile
+  usecase "Import questions\nfrom Open Trivia DB" as ImpTrivia
+
+  usecase "Register and log in" as Auth
+  usecase "View the leaderboard" as Board
+
+  usecase "Browse published quizzes" as Browse
+  usecase "Start or resume an attempt" as Start
+  usecase "Submit answers" as Submit
+  usecase "See score and corrections" as Score
+
+  usecase "Clean rows and build\nthe import report" as Clean
+  usecase "Draw random questions\nper difficulty" as Draw
+  usecase "Check the server-side\ndeadline" as Timer
+}
+
+Teacher -- Quiz
+Teacher -- Quest
+Teacher -- Life
+Teacher -- Results
+Teacher -- ImpFile
+Teacher -- ImpTrivia
+Teacher -- Auth
+Teacher -- Board
+
+Student -- Auth
+Student -- Board
+Student -- Browse
+Student -- Start
+Student -- Submit
+Student -- Score
+
+OTDB -- ImpTrivia
+
+ImpFile ..> Clean : <<include>>
+ImpTrivia ..> Clean : <<include>>
+Start ..> Draw : <<include>>
+Submit ..> Timer : <<include>>
+@enduml

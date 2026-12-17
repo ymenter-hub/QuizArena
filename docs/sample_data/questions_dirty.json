@@ -1,0 +1,80 @@
+[
+  {
+    "question": "What does CSS stand for?",
+    "choices": [
+      "Cascading Style Sheets",
+      "Computer Style Sheets",
+      "Creative Style System",
+      "Colorful Style Sheets"
+    ],
+    "correct": "A",
+    "difficulty": "easy"
+  },
+  {
+    "question": "  Which method adds an item at the end of a JavaScript array? ",
+    "choices": [
+      "push()",
+      "pop()",
+      "shift()",
+      " unshift() "
+    ],
+    "correct": "a",
+    "difficulty": "Medium"
+  },
+  "just a string, not an object",
+  {
+    "question": "Which tag creates a hyperlink in HTML?",
+    "choices": [
+      "<a>",
+      "<link>",
+      "<href>"
+    ],
+    "correct": 1,
+    "difficulty": "easy"
+  },
+  {
+    "choices": [
+      "x",
+      "y"
+    ],
+    "correct": "A",
+    "difficulty": "easy"
+  },
+  {
+    "question": "Pick one",
+    "choices": "A,B,C",
+    "correct": "A",
+    "difficulty": "easy"
+  },
+  {
+    "question": "What does the CAP theorem state about distributed systems?",
+    "choices": [
+      "You can have all three of consistency, availability and partition tolerance",
+      "You can only guarantee two of consistency, availability and partition tolerance",
+      "Partition tolerance is optional",
+      "Availability always wins"
+    ],
+    "correct": "B",
+    "difficulty": "hard"
+  },
+  {
+    "question": "Which HTTP method is idempotent?",
+    "choices": [
+      "POST",
+      "PUT",
+      "PATCH"
+    ],
+    "correct": "B",
+    "difficulty": "expert"
+  },
+  {
+    "question": "what does css stand for?",
+    "choices": [
+      "Cascading Style Sheets",
+      "Other",
+      "Another"
+    ],
+    "correct": "A",
+    "difficulty": "easy"
+  }
+]
