@@ -17,7 +17,7 @@ QuizArena: teachers create timed multiple-choice quizzes, students take them, th
 ## 3. Repository layout
 
 ```
-backend/   config/ (settings, urls)  apps/{accounts,quizzes,attempts,imports}/  requirements.txt  pytest.ini  build.sh  .env.example
+backend/   config/ (settings, urls)  apps/{accounts,quizzes,attempts,imports}/  requirements.txt  requirements-dev.txt  pytest.ini  build.sh  .env.example
 frontend/  src/{api,context,pages,components,hooks,utils}  public/templates/  vercel.json  .env.example
 docs/      API_CONTRACT.md AI_CONTEXT.md ADR.md DEPLOYMENT.md SPRINT_1.md SPRINT_2.md uml/*.md (Mermaid)
 sample_data/  questions_template.csv  questions_dirty.csv  questions_dirty.json

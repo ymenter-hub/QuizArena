@@ -11,7 +11,7 @@ Stack: Django REST Framework, PostgreSQL (Neon), SimpleJWT, drf-spectacular (Swa
 - Lists are paginated: `{"count": 42, "next": "...", "previous": null, "results": [...]}`, page size 20, `?page=2`.
 - Roles: `TEACHER`, `STUDENT`. Wrong role: **403**. Resource that belongs to someone else, or that the caller may not know exists (a student asking for a draft quiz, an attempt of another student): **404**.
 - Validation errors are **400** (DRF default; **422 is not used**).
-- Every route except register, login, refresh, `/health/` and `/docs/` answers **401** `not_authenticated` without a valid token, even when its table below does not repeat it.
+- Every route except register, login, refresh, `/health/`, `/docs/` and `/api/schema/` answers **401** `not_authenticated` without a valid token, even when its table below does not repeat it.
 - Order of checks, so that the same mistake always gives the same status: **401** (who are you) → **403** (wrong role) → **404** (not yours, or hidden) → **409** (wrong state) → **400** (invalid body). Example: a late submission with a malformed body gives 409 `attempt_expired`, not 400.
 
 ### Error body (every non-2xx)
