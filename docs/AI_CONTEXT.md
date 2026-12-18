@@ -14,13 +14,22 @@ QuizArena: teachers create timed multiple-choice quizzes, students take them, th
 - Hosting: Vercel (frontend), Render free web service (API), Neon (DB). CI: GitHub Actions (lint, pytest, `npm run build`).
 - No paid service, no credit card. No uploaded file may be stored on Render's disk.
 
+### Versions and conventions already in the code (do not use older syntax)
+
+- Python 3.13. Django 5.2 LTS (not 6.x: SimpleJWT 5.5 does not support it), DRF 3.18. The files `backend/requirements.txt` (runtime) and `requirements-dev.txt` (pytest, black, ruff) are the source of truth for versions.
+- Backend commands run from `backend/` with the virtualenv active, using `python` (not `py`): `python manage.py ...`, `pytest`, `black`, `ruff`. The environment is read only in `config/settings.py`, with django-environ. Line length is 100 for black and ruff; ruff rules E, F, I, B.
+- The user model is `accounts.User` (`AbstractUser` plus `role`), `AUTH_USER_MODEL = "accounts.User"`. The only password hasher is Argon2. Migration `accounts/0001_initial` exists; never edit a merged migration, add a new one.
+- Frontend (JavaScript, not TypeScript): React 19, Vite 8, React Router 8 (import from `react-router`, never `react-router-dom`), Tailwind CSS 4 (plugin `@tailwindcss/vite` and `@import 'tailwindcss'` in `src/index.css`; there is no `tailwind.config.js`), ESLint 10 flat config (`eslint.config.js`). Prettier style: no semicolons, single quotes, width 100.
+- The environment is read only in `frontend/src/api/config.js` (`API_URL`, `HEALTH_URL`). `GET /health/` is outside `/api`, so `HEALTH_URL` is built from the origin.
+- CI (`.github/workflows/ci.yml`) has two jobs, Backend and Frontend. Both must be green before a pull request is merged.
+
 ## 3. Repository layout
 
 ```
 backend/   config/ (settings, urls)  apps/{accounts,quizzes,attempts,imports}/  requirements.txt  requirements-dev.txt  pytest.ini  build.sh  .env.example
 frontend/  src/{api,context,pages,components,hooks,utils}  public/templates/  vercel.json  .env.example
-docs/      API_CONTRACT.md AI_CONTEXT.md ADR.md DEPLOYMENT.md SPRINT_1.md SPRINT_2.md uml/*.md (Mermaid)
-sample_data/  questions_template.csv  questions_dirty.csv  questions_dirty.json
+docs/      API_CONTRACT.md AI_CONTEXT.md ADR.md DEPLOYMENT.md SPRINT_1.md SPRINT_2.md  uml/ (PlantUML: src/*.puml, img/*.svg)  kanban/
+docs/sample_data/  questions_template.csv  questions_dirty.csv  questions_dirty.json
 .github/workflows/ci.yml
 ```
 
@@ -69,7 +78,7 @@ Each Django app: `models.py`, `serializers.py`, `views.py`, `services.py` (or `s
 
 - At least 5 unit tests of pure business logic (aim for 8), at least 2 integration tests with DRF `APIClient` (aim for 4). Tests are independent, deterministic and use a test database, never Neon production.
 - A test is only good if it fails when the rule is broken. After the AI writes a test, break the rule on purpose and check the test goes red.
-- Use `sample_data/` as import fixtures. Expected counts are in the contract.
+- Use `docs/sample_data/` as import fixtures. Expected counts are in the contract.
 
 ## 9. Git and quality
 
@@ -79,7 +88,7 @@ Each Django app: `models.py`, `serializers.py`, `views.py`, `services.py` (or `s
 
 ## 10. How to work with your AI
 
-1. Paste this file and the contract first. Give the AI one small ticket at a time, with the file paths involved.
+1. Paste this file and the contract first. Give the AI one small ticket at a time, with the file paths involved. Tell it you work on Windows with Git Bash, so commands fit your shell.
 2. Ask it to explain its code and its trade-offs, then read the whole diff yourself. If you cannot explain a line, rewrite or simplify it.
 3. Run the code and the tests yourself. Do not trust "this should work".
 4. The AI must not invent endpoints, fields or status codes: the contract is the source. If the contract is wrong, fix the contract in a PR.

@@ -246,7 +246,7 @@ Query rules (no N+1): leaderboard and results use ORM aggregates plus `select_re
 
 ## 6. Import formats and rules
 
-Templates are static files in `frontend/public/templates/` (copy of `sample_data/questions_template.csv`). Max file size 1 MiB, max 1000 data rows.
+Templates are static files in `frontend/public/templates/` (copy of `docs/sample_data/questions_template.csv`). Max file size 1 MiB, max 1000 data rows.
 
 **CSV**: header `question,option_a,option_b,option_c,option_d,correct,difficulty` (case-insensitive, trimmed). Delimiter `,` or `;` detected from the header line. Decode UTF-8 (BOM allowed), fall back to cp1252, else 400 `invalid_encoding`. `option_c` and `option_d` may be empty (2 to 4 options). `correct` is a letter A to D.
 
@@ -276,8 +276,8 @@ Expected results on the sample files (use them as test fixtures):
 
 | File | total_rows | imported | rejected |
 | --- | --- | --- | --- |
-| `sample_data/questions_dirty.csv` | 16 | 6 | 10: `missing_question` 1, `too_few_options` 1, `duplicate_options` 1, `missing_correct` 1, `invalid_correct` 2, `invalid_difficulty` 1, `duplicate_question` 1, `malformed_row` 1, `question_too_long` 1 |
-| `sample_data/questions_dirty.json` | 9 | 3 | 6: `malformed_row` 2, `invalid_correct` 1, `missing_question` 1, `invalid_difficulty` 1, `duplicate_question` 1 |
+| `docs/sample_data/questions_dirty.csv` | 16 | 6 | 10: `missing_question` 1, `too_few_options` 1, `duplicate_options` 1, `missing_correct` 1, `invalid_correct` 2, `invalid_difficulty` 1, `duplicate_question` 1, `malformed_row` 1, `question_too_long` 1 |
+| `docs/sample_data/questions_dirty.json` | 9 | 3 | 6: `malformed_row` 2, `invalid_correct` 1, `missing_question` 1, `invalid_difficulty` 1, `duplicate_question` 1 |
 
 **Open Trivia DB** (server side only, never from the browser): call the free API with `type=multiple`, a 5-second timeout (`OPENTDB_TIMEOUT_SECONDS`), the requested `amount`, optional `difficulty` and `category`. Check the Open Trivia DB documentation for the response codes and the text encoding (decode with `html.unescape` or request an explicit encoding), and note it limits requests per IP. Map `correct_answer` plus 3 `incorrect_answers` to 4 shuffled choices, `easy|medium|hard` to `EASY|MEDIUM|HARD`, and apply the same duplicate rule. If the call fails, times out or is rate limited: **503 `external_api_unavailable`**, nothing imported. If no question matches the filters: 400 `no_results`.
 
