@@ -8,8 +8,12 @@ from apps.accounts.permissions import IsStudent
 from apps.quizzes.models import Choice
 
 from .models import AttemptQuestion
-from .serializers import AttemptInProgressSerializer
-from .services import start_attempt
+from .serializers import (
+    AttemptInProgressSerializer,
+    AttemptResultSerializer,
+    SubmitAnswersSerializer,
+)
+from .services import prefetch_result_relations, start_attempt, submit_attempt
 
 
 class StartAttemptView(generics.GenericAPIView):
@@ -40,3 +44,14 @@ class StartAttemptView(generics.GenericAPIView):
             attempt, context={**self.get_serializer_context(), "now": now}
         ).data
         return Response(data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class SubmitAttemptView(generics.GenericAPIView):
+    permission_classes = [IsStudent]
+    serializer_class = AttemptResultSerializer
+
+    @extend_schema(request=SubmitAnswersSerializer, responses={200: AttemptResultSerializer})
+    def post(self, request, attempt_id):
+        attempt = submit_attempt(request.user, attempt_id, request.data)
+        prefetch_result_relations(attempt)
+        return Response(self.get_serializer(attempt).data)

@@ -1,23 +1,25 @@
 """Business rules for attempts.
 
 Pure functions (no database, no clock, no randomness unless injected): compute_score,
-is_within_deadline, draw_questions. The rest talks to the database.
+is_within_deadline, draw_questions, validate_answers. The rest talks to the database.
 """
 
 import random
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
+from django.db.models import Prefetch, prefetch_related_objects
 from django.utils import timezone
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.quizzes.models import Question, Quiz, QuizStatus
+from apps.quizzes.models import Choice, Question, Quiz, QuizStatus
 
-from .exceptions import MaxAttemptsReached, QuizNotOpen
-from .models import Attempt, AttemptQuestion, AttemptStatus
+from .exceptions import AttemptClosed, AttemptExpired, MaxAttemptsReached, QuizNotOpen
+from .models import Attempt, AttemptAnswer, AttemptQuestion, AttemptStatus
 
 CENTS = Decimal("0.01")
 
@@ -201,3 +203,124 @@ def start_attempt(student, quiz_id, now=None, rng=None):
             raise
         return existing, False
     return attempt, True
+
+
+# --- Submitting an attempt -----------------------------------------------------------------
+
+
+def _is_int(value) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_answers(raw, drawn_choices) -> dict:
+    """Check the body of a submission and return {question_id: choice_id or None}.
+
+    raw:           the request body, expected to look like
+                   {"answers": [{"question_id": 5, "choice_id": 9}, ...]}
+    drawn_choices: {question_id: {choice ids}} for the questions drawn for this attempt.
+
+    A question that is not listed is blank, and so is `"choice_id": null`. Raises a 400
+    that lists every problem found, not only the first.
+    """
+    answers = raw.get("answers") if isinstance(raw, Mapping) else None
+    if not isinstance(answers, list):
+        raise ValidationError({"answers": ["A list of answers is required."]})
+
+    chosen, errors = {}, []
+    for index, item in enumerate(answers):
+        where = f"answers[{index}]"
+        if not isinstance(item, Mapping):
+            errors.append(f"{where}: must be an object with question_id and choice_id.")
+            continue
+        question_id, choice_id = item.get("question_id"), item.get("choice_id")
+        if not _is_int(question_id):
+            errors.append(f"{where}: question_id must be an integer.")
+        elif choice_id is not None and not _is_int(choice_id):
+            errors.append(f"{where}: choice_id must be an integer or null.")
+        elif question_id not in drawn_choices:
+            errors.append(f"{where}: question {question_id} is not part of this attempt.")
+        elif question_id in chosen:
+            errors.append(f"{where}: question {question_id} appears more than once.")
+        elif choice_id is not None and choice_id not in drawn_choices[question_id]:
+            errors.append(f"{where}: choice {choice_id} does not belong to question {question_id}.")
+        else:
+            chosen[question_id] = choice_id
+    if errors:
+        raise ValidationError({"answers": errors})
+    return chosen
+
+
+def _grade_and_close(attempt, body, now) -> None:
+    """Validate, score and save a submission. The caller holds the lock on the attempt."""
+    drawn_ids = list(
+        attempt.attempt_questions.order_by("position").values_list("question_id", flat=True)
+    )
+    correctness = {question_id: {} for question_id in drawn_ids}  # {question: {choice: is_correct}}
+    for choice_id, question_id, is_correct in Choice.objects.filter(
+        question_id__in=drawn_ids
+    ).values_list("id", "question_id", "is_correct"):
+        correctness[question_id][choice_id] = is_correct
+
+    chosen = validate_answers(body, {q: set(choices) for q, choices in correctness.items()})
+
+    outcomes = [None if chosen.get(q) is None else correctness[q][chosen[q]] for q in drawn_ids]
+    result = compute_score(outcomes, attempt.quiz.points_correct, attempt.quiz.points_wrong)
+
+    AttemptAnswer.objects.bulk_create(
+        AttemptAnswer(
+            attempt=attempt,
+            question_id=question_id,
+            choice_id=chosen.get(question_id),
+            is_correct=outcome is True,
+            points=points,
+        )
+        for question_id, outcome, points in zip(
+            drawn_ids, outcomes, result.answer_points, strict=True
+        )
+    )
+    attempt.status = AttemptStatus.SUBMITTED
+    attempt.submitted_at = now
+    attempt.score = result.score
+    attempt.save(update_fields=["status", "submitted_at", "score"])
+
+
+def submit_attempt(student, attempt_id, body, now=None):
+    """Grade the student's attempt. Returns the SUBMITTED attempt.
+
+    Order of the rules: not yours 404, already finished 409 attempt_closed, too late 409
+    attempt_expired, bad body 400, then score and save.
+    """
+    now = now or timezone.now()
+
+    with transaction.atomic():
+        # The row lock makes a second, simultaneous submit wait here, then find it SUBMITTED.
+        # of=("self",) locks only the attempt, not the quiz row that select_related joins.
+        attempt = (
+            Attempt.objects.select_for_update(of=("self",))
+            .select_related("quiz")
+            .filter(pk=attempt_id, student=student)
+            .first()
+        )
+        if attempt is None:
+            raise NotFound("Attempt not found.")
+        if attempt.status != AttemptStatus.IN_PROGRESS:
+            raise AttemptClosed()
+
+        expired = expire_if_overdue(attempt, now)
+        if not expired:
+            _grade_and_close(attempt, body, now)
+
+    # Raised after the block on purpose: inside it, the rollback would undo the EXPIRED status.
+    if expired:
+        raise AttemptExpired()
+    return attempt
+
+
+def prefetch_result_relations(attempt) -> None:
+    """Load everything the result shape needs in a fixed number of queries."""
+    prefetch_related_objects(
+        [attempt],
+        "attempt_questions",
+        Prefetch("answers", queryset=AttemptAnswer.objects.select_related("question")),
+        Prefetch("answers__question__choices", queryset=Choice.objects.order_by("position")),
+    )
