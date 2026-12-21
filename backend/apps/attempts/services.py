@@ -4,6 +4,7 @@ Pure functions (no database, no clock, no randomness unless injected): compute_s
 is_within_deadline, draw_questions, validate_answers. The rest talks to the database.
 """
 
+import logging
 import random
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -20,6 +21,8 @@ from apps.quizzes.models import Choice, Question, Quiz, QuizStatus
 
 from .exceptions import AttemptClosed, AttemptExpired, MaxAttemptsReached, QuizNotOpen
 from .models import Attempt, AttemptAnswer, AttemptQuestion, AttemptStatus
+
+logger = logging.getLogger(__name__)
 
 CENTS = Decimal("0.01")
 
@@ -181,7 +184,17 @@ def start_attempt(student, quiz_id, now=None, rng=None):
     ):
         pool.setdefault(difficulty, []).append(question_id)
     counts = dict(quiz.draw_rules.values_list("difficulty", "count"))
-    question_ids = draw_questions(pool, counts, rng)
+    # A PUBLISHED quiz is checked when it is published (publish_blocked). If its questions are
+    # still not drawable here, the data is inconsistent: refuse cleanly, never 500 and never
+    # an attempt without questions.
+    if sum(counts.values()) == 0:
+        logger.error("Quiz %s is PUBLISHED but has no draw rule", quiz.pk)
+        raise QuizNotOpen("This quiz has no questions to draw yet.")
+    try:
+        question_ids = draw_questions(pool, counts, rng)
+    except NotEnoughQuestions as exc:
+        logger.error("Quiz %s is PUBLISHED but cannot be drawn: %s", quiz.pk, exc)
+        raise QuizNotOpen("This quiz does not have enough questions yet.") from exc
 
     try:
         with transaction.atomic():

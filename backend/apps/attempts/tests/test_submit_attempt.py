@@ -50,7 +50,7 @@ def move_deadline(attempt, seconds_from_now):
 
 
 def error_code(response):
-    return response.data["detail"].code
+    return response.json()["code"]
 
 
 # --- pure: validate_answers ---------------------------------------------------------------
@@ -374,7 +374,7 @@ def test_a_choice_of_another_question_is_400():
         submit_url(attempt), {"answers": [item(q1, other_right)]}, format="json"
     )
     assert response.status_code == 400
-    assert "does not belong" in response.json()["answers"][0]
+    assert "does not belong" in response.json()["errors"]["answers"][0]
 
 
 @pytest.mark.django_db

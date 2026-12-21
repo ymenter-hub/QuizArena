@@ -11,16 +11,20 @@ Stack: Django REST Framework, PostgreSQL (Neon), SimpleJWT, drf-spectacular (Swa
 - Lists are paginated: `{"count": 42, "next": "...", "previous": null, "results": [...]}`, page size 20, `?page=2`.
 - Roles: `TEACHER`, `STUDENT`. Wrong role: **403**. Resource that belongs to someone else, or that the caller may not know exists (a student asking for a draft quiz, an attempt of another student): **404**.
 - Validation errors are **400** (DRF default; **422 is not used**).
-- Every route except register, login, refresh, `/health/`, `/docs/` and `/api/schema/` answers **401** `not_authenticated` without a valid token, even when its table below does not repeat it.
+- Every route except register, login, refresh, `/health/`, `/docs/` and `/api/schema/` answers **401** `not_authenticated` without a valid token, even when its table below does not repeat it; an expired or malformed access token gives the same answer, and `token_invalid` is only used by the refresh endpoint.
 - Order of checks, so that the same mistake always gives the same status: **401** (who are you) → **403** (wrong role) → **404** (not yours, or hidden) → **409** (wrong state) → **400** (invalid body). Example: a late submission with a malformed body gives 409 `attempt_expired`, not 400.
 
 ### Error body (every non-2xx)
 
 ```json
-{ "code": "quiz_locked", "detail": "Questions can only be edited while the quiz is a draft.", "errors": { "title": ["This field is required."] } }
+{ "code": "quiz_locked", "detail": "Questions can only be edited while the quiz is a draft." }
 ```
 
-`errors` is present only when `code` is `validation_error`. Implemented with one DRF custom exception handler.
+```json
+{ "code": "validation_error", "detail": "Invalid input.", "errors": { "title": ["This field is required."] } }
+```
+
+`errors` is present for `validation_error` (the messages per field) and for `publish_blocked` (`errors.problems`), and for no other code. Implemented by one DRF exception handler, `backend/config/exceptions.py`. Unknown URLs and server crashes answer the same JSON (`not_found`, `server_error`).
 
 | Code | HTTP | Meaning |
 | --- | --- | --- |
@@ -33,6 +37,9 @@ Stack: Django REST Framework, PostgreSQL (Neon), SimpleJWT, drf-spectacular (Swa
 | `quiz_locked` | 409 | Quiz is not a draft, content cannot change |
 | `quiz_has_attempts` | 409 | Delete or unpublish refused because attempts exist |
 | `invalid_status_transition` | 409 | e.g. close a draft |
+| `parse_error` | 400 | The body is not valid JSON |
+| `method_not_allowed` | 405 | Wrong HTTP method for this URL |
+| `server_error` | 500 | Unexpected crash. No details are sent, the cause is in the server log |
 | `quiz_not_open` | 409 | Starting an attempt on a quiz that is not PUBLISHED |
 | `max_attempts_reached` | 409 | The student used all attempts |
 | `attempt_closed` | 409 | Submit on an attempt that is already SUBMITTED or EXPIRED |
