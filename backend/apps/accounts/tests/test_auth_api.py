@@ -37,7 +37,7 @@ def student(db):
 
 
 def error_code(response):
-    return response.data["detail"].code
+    return response.json()["code"]
 
 
 def register_body(**overrides):
@@ -134,21 +134,21 @@ def test_wrong_invite_code_beats_a_bad_body(client, invite):
 def test_register_refuses_weak_passwords(client, password):
     response = client.post(REGISTER, register_body(password=password), format="json")
     assert response.status_code == 400
-    assert "password" in response.data
+    assert "password" in response.json()["errors"]
 
 
 @pytest.mark.django_db
 def test_register_refuses_a_duplicate_username(client, student):
     response = client.post(REGISTER, register_body(username="sam"), format="json")
     assert response.status_code == 400
-    assert "username" in response.data
+    assert "username" in response.json()["errors"]
 
 
 @pytest.mark.django_db
 def test_register_requires_a_valid_email(client):
     response = client.post(REGISTER, register_body(email="not-an-email"), format="json")
     assert response.status_code == 400
-    assert "email" in response.data
+    assert "email" in response.json()["errors"]
 
 
 @pytest.mark.django_db

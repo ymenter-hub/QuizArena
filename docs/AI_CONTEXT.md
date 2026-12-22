@@ -42,7 +42,7 @@ Each Django app: `models.py`, `serializers.py`, `views.py`, `services.py` (or `s
 - Use the ORM only, never raw SQL or string-built queries. Avoid N+1: `select_related` / `prefetch_related`, aggregates for the leaderboard and stats. Index every foreign key and every column used in `filter` or `order_by` (see section 3 of the contract).
 - Wrap multi-step writes in `transaction.atomic()`. Use `select_for_update()` on the attempt when submitting. Rely on the DB constraints listed in the contract (one IN_PROGRESS attempt per student and quiz, one correct choice per question).
 - Time: always `django.utils.timezone.now()`, `USE_TZ = True`. Money-like values (`points`, `score`): `Decimal`, never float.
-- One custom error handler produces the error body from the contract. Never return a stack trace. `DEBUG=False` in production.
+- One custom error handler (`backend/config/exceptions.py`) produces the error body from the contract. Never return a stack trace. `DEBUG=False` in production.
 
 ## 5. Security rules (graded)
 
@@ -79,6 +79,7 @@ Each Django app: `models.py`, `serializers.py`, `views.py`, `services.py` (or `s
 - At least 5 unit tests of pure business logic (aim for 8), at least 2 integration tests with DRF `APIClient` (aim for 4). Tests are independent, deterministic and use a test database, never Neon production.
 - A test is only good if it fails when the rule is broken. After the AI writes a test, break the rule on purpose and check the test goes red.
 - Use `docs/sample_data/` as import fixtures. Expected counts are in the contract.
+- Read error answers with `response.json()["code"]`, the JSON the frontend receives. Never assert on `response.data[...]`: it is a Python object that can look right while the JSON is wrong.
 
 ## 9. Git and quality
 

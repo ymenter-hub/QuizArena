@@ -326,7 +326,7 @@ def test_an_expired_attempt_counts_toward_max_attempts():
     response = api_for(student).post(url(quiz))
 
     assert response.status_code == 409
-    assert response.data["detail"].code == "max_attempts_reached"
+    assert response.json()["code"] == "max_attempts_reached"
     old.refresh_from_db()
     assert old.status == AttemptStatus.EXPIRED
 
@@ -339,7 +339,7 @@ def test_a_closed_quiz_refuses_new_attempts():
     quiz = make_quiz(status=QuizStatus.CLOSED)
     response = api_for(make_user("sam")).post(url(quiz))
     assert response.status_code == 409
-    assert response.data["detail"].code == "quiz_not_open"
+    assert response.json()["code"] == "quiz_not_open"
 
 
 @pytest.mark.django_db
@@ -347,7 +347,35 @@ def test_quiz_not_open_is_checked_before_max_attempts():
     quiz, student = make_quiz(status=QuizStatus.CLOSED, max_attempts=1), make_user("sam")
     running_attempt(quiz, student, 100, status=AttemptStatus.SUBMITTED, score=Decimal("5"))
     response = api_for(student).post(url(quiz))
-    assert response.data["detail"].code == "quiz_not_open"
+    assert response.json()["code"] == "quiz_not_open"
+
+
+@pytest.mark.django_db
+def test_a_quiz_whose_draw_rules_are_all_zero_is_409_and_creates_no_attempt():
+    quiz, student = make_quiz(draw=(0, 0, 0)), make_user("sam")
+    response = api_for(student).post(url(quiz))
+    assert response.status_code == 409
+    assert response.json()["code"] == "quiz_not_open"
+    assert not Attempt.objects.filter(quiz=quiz).exists()
+
+
+@pytest.mark.django_db
+def test_a_quiz_without_draw_rules_is_409_and_creates_no_attempt():
+    quiz, student = make_quiz(), make_user("sam")
+    quiz.draw_rules.all().delete()
+    response = api_for(student).post(url(quiz))
+    assert response.status_code == 409
+    assert response.json()["code"] == "quiz_not_open"
+    assert not Attempt.objects.filter(quiz=quiz).exists()
+
+
+@pytest.mark.django_db
+def test_a_draw_that_the_questions_cannot_fill_is_409_not_500():
+    quiz, student = make_quiz(hard=1, draw=(2, 1, 2)), make_user("sam")  # asks 2 HARD, has 1
+    response = api_for(student).post(url(quiz))
+    assert response.status_code == 409
+    assert response.json()["code"] == "quiz_not_open"
+    assert not Attempt.objects.filter(quiz=quiz).exists()
 
 
 @pytest.mark.django_db
@@ -356,7 +384,7 @@ def test_max_attempts_reached_after_a_submitted_attempt():
     running_attempt(quiz, student, 100, status=AttemptStatus.SUBMITTED, score=Decimal("5"))
     response = api_for(student).post(url(quiz))
     assert response.status_code == 409
-    assert response.data["detail"].code == "max_attempts_reached"
+    assert response.json()["code"] == "max_attempts_reached"
 
 
 @pytest.mark.django_db
