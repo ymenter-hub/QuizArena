@@ -4,8 +4,11 @@ import Navbar from './components/Navbar.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
+import MyAttempts from './pages/MyAttempts.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Register from './pages/Register.jsx'
+import StudentQuizDetail from './pages/StudentQuizDetail.jsx'
+import StudentQuizzes from './pages/StudentQuizzes.jsx'
 
 function RoutePlaceholder({ title }) {
   return (
@@ -46,16 +49,10 @@ export default function App() {
           </Route>
 
           <Route element={<ProtectedRoute allowedRoles={['STUDENT']} />}>
-            <Route path="/quizzes" element={<RoutePlaceholder title="Student: Quiz Catalog" />} />
-            <Route
-              path="/quizzes/:id"
-              element={<RoutePlaceholder title="Student: Quiz Details" />}
-            />
+            <Route path="/quizzes" element={<StudentQuizzes />} />
+            <Route path="/quizzes/:id" element={<StudentQuizDetail />} />
             <Route path="/attempts/:id" element={<RoutePlaceholder title="Student: Attempt" />} />
-            <Route
-              path="/my-attempts"
-              element={<RoutePlaceholder title="Student: My Attempts" />}
-            />
+            <Route path="/my-attempts" element={<MyAttempts />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />
